@@ -1,0 +1,17 @@
+{
+  "name": "44gyosi",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "44교시 생존: 아이가 그린 만화로 만든, AI 추천 1위를 맞히는 게임",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "build": "node build.mjs",
+    "refresh": "node build.mjs --refresh"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "site": "https://kaede4736-spec.github.io/44gyosi"
+}

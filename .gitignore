@@ -1,0 +1,11 @@
+.env
+.cache/
+node_modules/
+원본그림/
+.connect-ai-dev/
+_연필그림_보관/
+
+_휴대폰시험/
+
+_시연영상/
+기획_교시구성.md

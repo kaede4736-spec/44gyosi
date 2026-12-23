@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://kaede4736-spec.github.io/44gyosi/sitemap.xml
