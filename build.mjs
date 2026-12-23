@@ -4,7 +4,7 @@
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { cp, copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
-import { createStore } from './lib/data.mjs'
+import { createStore, shape } from './lib/data.mjs'
 import { draw, GEAR } from './public/art.js'
 import { HEAD, notFound, render, robots, sitemap } from './server.mjs'
 
@@ -26,6 +26,9 @@ export async function build ({ root, out, d, origin }) {
   for (const i of d.items) await put(`c/${i.key}.html`, html(render('/c/' + i.key, d, origin)))
   await put('404.html', html(notFound(origin)))
   for (const [f, s] of art) await put('art/' + f, s)
+  // 지난주 대결 링크가 계속 열리도록 최근 여섯 주의 순위를 함께 둔다
+  await mkdir(path.join(out, 'w')); await put(`w/${d.weekStart}.json`, JSON.stringify(d))
+  const weeks = path.join(root, 'data', 'weeks'); for (const f of (await readdir(weeks).catch(() => [])).sort().slice(-6)) if (f !== d.weekStart + '.json') await put('w/' + f, JSON.stringify(shape(JSON.parse(await readFile(path.join(weeks, f), 'utf8')))))
   await put('deck.json', JSON.stringify(d)); await put('robots.txt', robots(origin)); await put('sitemap.xml', sitemap(d, origin)); await put('.nojekyll', '')
   return (await readdir(out, { recursive: true })).length
 }
@@ -37,6 +40,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     const s = createStore({ root, apiKey: process.env.GENRANK_API_KEY || '' }); await s.load(); await s.update()
     if (s.status().error || s.get().source !== 'genrank') throw new Error('순위를 받지 못했습니다: ' + s.status().error)
     await copyFile(path.join(root, '.cache', 'rankings.json'), path.join(root, 'data', 'rankings.json'))
+    await mkdir(path.join(root, 'data', 'weeks'), { recursive: true }); await copyFile(path.join(root, '.cache', 'rankings.json'), path.join(root, 'data', 'weeks', s.get().weekStart + '.json'))
   }
   const { site } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'))
   const store = createStore({ root }); await store.load(); const d = store.get()

@@ -1,5 +1,7 @@
 import * as R from './rules.js'
 import { draw, GEAR } from './art.js'
+import { makeExam } from './exam.js'
+import { todayHtml } from './today.js'
 import { Fx, M, SCENE, an, calm, motionButton, overlay, wait } from './motion.js'
 const app = document.getElementById('app')
 const pics = {}
@@ -72,10 +74,11 @@ async function versus (st) {
   await overlay(o, 1700)
 }
 
+const muteButton = () => { const m = btn('mute', mute ? '소리 켜기' : '소리 끄기', () => { mute = !mute; localStorage.setItem('44-mute', mute ? '1' : '0'); m.textContent = mute ? '소리 켜기' : '소리 끄기' }); return m }
+const exam = makeExam({ app, el, img, btn, h2, put, show, beep, shuffle, muteButton })
 function hud () {
   const fill = el('i', {}); fill.style.width = `${s.period / 44 * 100}%`; const dots = el('div', { className: 'days' }, el('b', { className: 'now' }, `${s.period}교시`), el('span', { className: 'road' }, fill, ...R.STAGES.slice(0, 3).map(t => { const m = el('em'); m.style.left = `${t.last / 44 * 100}%`; return m })), el('span', {}, '44교시'))
-  const m = btn('mute', mute ? '소리 켜기' : '소리 끄기', () => { mute = !mute; localStorage.setItem('44-mute', mute ? '1' : '0'); m.textContent = mute ? '소리 켜기' : '소리 끄기' })
-  return el('header', { className: 'hud' }, dots, el('div', { className: 'stat' }, el('span', { className: 'hearts', ariaLabel: `하트 ${s.hearts}개` }, '♥'.repeat(s.hearts), el('i', {}, '♥'.repeat(s.max - s.hearts))), el('span', {}, `동전 ${s.coins}`), m, motionButton()))
+  return el('header', { className: 'hud' }, dots, el('div', { className: 'stat' }, el('span', { className: 'hearts', ariaLabel: `하트 ${s.hearts}개` }, '♥'.repeat(s.hearts), el('i', {}, '♥'.repeat(s.max - s.hearts))), el('span', {}, `동전 ${s.coins}`), muteButton(), motionButton()))
 }
 
 function drawSome (n) { if (queue.length < n) queue.push(...shuffle(deck.items.filter(i => !queue.includes(i)))); return queue.splice(0, n) }
@@ -145,7 +148,7 @@ async function battle () {
       const lost = e.hurt && `${pick.rank}위였다. 하트 -${e.hurt}.`
       const msg = (e.over ? [lost, '하트가 다 사라졌다…'] : st.mini ? [e.best ? '정답! 한 방에 끝.' : lost || (e.block ? `${pick.rank}위지만 방패가 막았다.` : e.dodge ? '번개 신발로 피하고 물리쳤다.' : '2위! 무사히 물리쳤다.'), jump] : [e.dodge ? '번개 신발로 피했다!' : e.best ? (e.immune ? '정답!' : '정답! 세게 때렸다.') : lost || `${pick.rank}위지만 방패가 막았다.`, e.carrot && '불당근 추가 공격!', e.immune && '그런데 공격이 안 통해!']).filter(Boolean).join(' ')
       desk.inert = true; if (e.hurt || e.block) await counter(e); if (!e.over) await attack(e); top.replaceChildren(hud()); if (jump) say(`+${skip}교시 점프!`); desk.inert = false
-      await new Promise(resolve => put(desk, h2(msg), el('ol', { className: 'answer' }, ...q.top.map((c, i) => { const li = el('li', { className: c.name === pick.name ? 'mine' : '' }, el('b', {}, `${c.rank}위`), el('span', {}, c.name), c.name === pick.name ? el('em', {}, '내 카드') : ''); M.rise(li, i * 90); return li })), el('p', { className: 'source' }, '출처: ', el('a', { href: q.url, target: '_blank', rel: 'noopener' }, `GenRank.com ${q.name}`), ` ${deck.week} 측정`), btn('go', e.over ? '게임 오버' : st.mini ? (np === R.STAGES[s.stage].last ? `${np}교시 보스로` : `${np}교시로`) : e.win ? '물리쳤다!' : '다음 문제', resolve)))
+      await new Promise(resolve => put(desk, h2(msg), el('ol', { className: 'answer' }, ...q.top.map((c, i) => { const li = el('li', { className: c.name === pick.name ? 'mine' : '' }, el('b', {}, `${c.rank}위`), el('a', { href: c.url, target: '_blank', rel: 'noopener' }, c.name), c.name === pick.name ? el('em', {}, '내 카드') : ''); M.rise(li, i * 90); return li })), el('p', { className: 'source' }, '출처: ', el('a', { href: q.url, target: '_blank', rel: 'noopener' }, `GenRank.com ${q.name}`), ` ${deck.week} 측정`), btn('go', e.over ? '게임 오버' : st.mini ? (np === R.STAGES[s.stage].last ? `${np}교시 보스로` : `${np}교시로`) : e.win ? '물리쳤다!' : '다음 문제', resolve)))
       if (e.immune) { await comic('sword', `${s.period}교시`, '태양검으로 다시!'); R.gain(s, 'sword'); fresh = true }
       break
     }
@@ -204,7 +207,9 @@ function result () {
     share.disabled = false
   })
   const num = el('b', {}, String(g.hit)); const duo = el('div', { className: 'duo' }, img('bg44', '', 'bgimg'), img(hero('win'), '쵸코'), img('pomi4', '진화한 뽀미')); const rep = el('section', { className: 'panel report' }, duo, h2('44교시 끝! 쵸코야, 집에 가자.'), el('p', { className: 'score' }, `${g.n}문제 중 `, num, '개가 AI랑 같았다'), el('p', { className: 'lead' }, g.title + (s.tries ? ` (다시 도전 ${s.tries}번)` : '')))
-  show(rep, share, btn('go plain', '다른 문제로 다시 하기', play),
+  const mine = [...wrong, ...right].filter(l => l.targetRank === 1).slice(0, R.PER_DAY).map(l => ({ q: deck.items.find(i => i.key === l.key), rank: l.rank }))
+  const duel = mine.length === R.PER_DAY && exam.sendBox({ qs: mine.map(m => m.q), players: [], ranks: mine.map(m => m.rank), deck })
+  show(rep, share, duel, btn('go plain', '다른 문제로 다시 하기', play),
     wrong.length > 0 && el('details', { open: true }, el('summary', {}, `오답노트: 나랑 AI가 달랐던 ${wrong.length}개`), rows(wrong)), right.length > 0 && el('details', {}, el('summary', {}, `AI랑 통한 ${right.length}개 보기`), rows(right)),
     el('p', { className: 'source' }, `출처: GenRank.com ${deck.week} 측정. 순위는 AI 답변에 많이 나온 순서예요. 이름을 누르면 전체 순위가 열려요.`))
   new Fx(rep).confetti(); [...duo.children].slice(1).forEach((x, i) => { x.classList.add('hop'); x.style.animationDelay = `${i * 0.25}s` })
@@ -223,20 +228,50 @@ async function card (g) {
   return new Promise((y, n) => cv.toBlob(b => b ? y(b) : n(new Error('png')), 'image/png'))
 }
 
-async function start () {
-  const b = document.getElementById('start'); b.disabled = true; b.textContent = '문제지 가져오는 중'
+// 순위 가져오기. 느릴 때, 못 가져왔을 때, 비어 있을 때를 화면에 알린다
+const status = document.getElementById('status')
+const tell = (text, retry) => { put(status, text && el('span', {}, text), retry && btn('go', '다시 가져오기', retry)); status.hidden = !text }
+async function getDeck (file = 'deck.json') {
+  const slow = setTimeout(() => tell('순위를 가져오고 있어요. 인터넷이 느리면 조금 걸려요.'), 1500)
   try {
-    const r = await fetch(new URL('deck.json', import.meta.url), { signal: AbortSignal.timeout(10000) }); if (!r.ok) throw new Error(r.status)
-    deck = await r.json(); if (!(deck.items?.length >= 4)) throw new Error('empty')
-  } catch { b.disabled = false; b.textContent = '문제지를 못 가져왔어요. 다시 누르기'; return }
-  play()
+    const r = await fetch(new URL(file, import.meta.url), { signal: AbortSignal.timeout(12000) }); if (r.status === 404) throw new Error('none'); if (!r.ok) throw new Error('server')
+    const d = await r.json(); if (!(d.items?.length >= R.PER_DAY) || d.items.some(i => !(i.top?.length >= 3))) throw new Error('empty')
+    tell(''); return d
+  } finally { clearTimeout(slow) }
 }
-document.getElementById('start').onclick = start
+const WHY = { empty: '받은 순위가 비어 있어요. 잠시 뒤에 다시 가져와 주세요.', server: '순위 파일을 못 읽었어요. 잠시 뒤에 다시 가져와 주세요.', none: '순위 파일이 없어요. 잠시 뒤에 다시 가져와 주세요.', TimeoutError: '너무 오래 걸려서 멈췄어요. 인터넷을 확인하고 다시 가져와 주세요.' }
+const why = e => WHY[e.message] || WHY[e.name] || '인터넷이 끊긴 것 같아요. 연결을 확인하고 다시 가져와 주세요.'
 
-// 첫 화면: 글자가 파도처럼 튀고 주인공들이 차례로 뛰어오른다. 이미 보이는 그림을 숨기지 않아 깜빡이지 않는다
-function intro () {
-  const jump = h => [{ transform: 'none' }, { transform: 'scale(1.12,.78)', offset: 0.2 }, { transform: `translateY(${h}px) rotate(-6deg) scale(.95,1.08)`, offset: 0.5 }, { transform: 'scale(1.14,.8)', offset: 0.78 }, { transform: 'none' }]
-  document.querySelectorAll('.title h1 > *').forEach((n, i) => an(n, jump(-46), 620, { delay: i * 90, easing: 'linear' }))
-  document.querySelectorAll('.cast img').forEach((n, i) => { n.classList.remove('hop'); an(n, jump(-60), 700, { delay: 350 + i * 110, easing: 'linear' }).then(() => { n.classList.add('hop'); n.style.animationDelay = `${i * 0.17}s` }) })
+const read = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
+const stampsOf = () => { const a = read('44-stamps'); return Array.isArray(a) ? a.filter(Number.isInteger) : [] }
+const home = () => { location.href = new URL('.', import.meta.url).href }
+async function today (first) {
+  const day = R.dayOf(); const qs = R.daily(deck.items, day)
+  const ranks = await exam.run({ qs, week: deck.week, first, label: '오늘의 시간표' })
+  localStorage.setItem('44-stamps', JSON.stringify([...new Set([...stampsOf(), day])].slice(-60))); localStorage.setItem('44-day', JSON.stringify({ day, week: deck.weekStart, ranks })); todayPaper(qs, ranks)
 }
-intro(); document.querySelector('#start')?.after(motionButton(intro))
+const todayPaper = (qs, ranks) => exam.paper({ qs, ranks, deck, stamps: R.streak(stampsOf(), R.dayOf()), onPlay: play, onHome: home })
+function drawToday () {
+  const box = document.getElementById('today'); if (!box) return
+  const day = R.dayOf(); const qs = R.daily(deck.items, day); const old = read('44-day'); const saved = old?.day === day && old.week === deck.weekStart && old.ranks?.length === qs.length ? old.ranks : null
+  box.innerHTML = todayHtml(deck, day, { stamps: R.streak(stampsOf(), day), done: saved && saved.filter(r => r === 1).length })
+  box.querySelectorAll('.card').forEach(b => { b.onclick = () => today(+b.dataset.rank) }); const again = box.querySelector('[data-again]'); if (again) again.onclick = () => todayPaper(qs, saved)
+  const quick = document.getElementById('quick'); quick.disabled = false; quick.textContent = saved ? '오늘 시험지 보기' : '오늘의 네 문제'; quick.onclick = () => saved ? todayPaper(qs, saved) : today()
+}
+async function duel (text) {
+  const d = R.readDuel(text); let set = null
+  const lost = msg => show(el('section', { className: 'panel invite' }, img('choco?m=faint', '쓰러진 쵸코'), h2(msg), btn('go', '오늘의 네 문제 풀기', home)))
+  if (!d) return lost('주소가 잘려서 시험지를 못 열었어요')
+  try { set = d.week === deck.weekStart ? deck : await getDeck(`w/${d.week}.json`) } catch (e) { return lost(e.message === 'none' ? '너무 오래된 시험지예요' : why(e)) }
+  const got = R.openDuel(d, set.items); if (!got) return lost('주소가 잘려서 시험지를 못 열었어요')
+  const fresh = await exam.invite(got); const ranks = fresh ? await exam.run({ ...got, week: set.week, label: '가족 대결' }) : null
+  exam.paper({ ...got, ranks, deck: set, onPlay: play, onHome: home })
+}
+async function start () {
+  const b = document.getElementById('start')
+  try { deck = await getDeck() } catch (e) { tell(why(e), start); return }
+  if (b) { b.onclick = play; b.disabled = false }
+  drawToday(); const m = /^#vs=(.+)$/.exec(location.hash); if (m) duel(m[1])
+}
+addEventListener('hashchange', () => { if (location.hash.startsWith('#vs=')) location.reload() })
+start()

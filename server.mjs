@@ -4,29 +4,29 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createStore, SITE } from './lib/data.mjs'
 import { draw, GEAR } from './public/art.js'
-import { question } from './public/rules.js'
+import { dayOf, question } from './public/rules.js'
+import { esc, link, todayHtml } from './public/today.js'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
-const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png' }
+const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg' }
 const baseOf = origin => { try { return new URL(origin).pathname.replace(/\/$/, '') } catch { return '' } }
-const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 export const HEAD = {
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Content-Security-Policy': "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 }
 
-function page ({ title, desc, body, url, origin, sample, script = '' }) {
+function page ({ title, desc, body, url, origin, sample, script = '', og = 'og.png' }) {
   const b = baseOf(origin)
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
 ${sample ? '<meta name="robots" content="noindex">' : ''}
-<link rel="canonical" href="${esc(origin + url)}"><meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(origin)}/og.png"><meta property="og:url" content="${esc(origin + url)}"><meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="${esc(origin + url)}"><meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(origin)}/${og}"><meta property="og:url" content="${esc(origin + url)}"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="${b}/art/pomi2.svg"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap"><link rel="stylesheet" href="${b}/style.css">${script}</head><body>${body}</body></html>`
 }
 const source = d => `<p class="source">출처: <a href="${SITE}/ko-kr">GenRank.com</a> ${esc(d.week)} 측정${d.source === 'sample' ? ' (개발용 예시)' : ''}. AI 답변에 많이 나온 순서이며, 품질이나 판매 순위가 아닙니다.</p>`
 
-export function render (url, d, origin) {
+export function render (url, d, origin, day = dayOf()) {
   const sample = d.source === 'sample'; const b = baseOf(origin)
   if (url === '/') {
     return page({
@@ -35,7 +35,8 @@ export function render (url, d, origin) {
       body: `<main id="app"><section class="title"><img class="bgimg" src="${b}/art/bg44.svg" alt=""><h1 aria-label="44교시 생존"><span>4</span><span>4</span><span>교</span><span>시</span><b>생존</b></h1>
 <div class="cast"><img src="${b}/art/t1.svg" alt="담임 몬스터"><img src="${b}/art/m1.svg" alt="날개 괴물"><img src="${b}/art/choco.svg?g=horns.cloak.shield.carrot.shoes.sword" alt="도깨비 뿔과 망토, 태양검을 갖춘 쵸코"><img src="${b}/art/pomi2.svg" alt="뽀미"><img src="${b}/art/t4.svg" alt="교장 몬스터"></div>
 <p class="lead">AI들이 가장 많이 추천한 답을 맞히면 쵸코가 괴물을 세게 때려요.</p>
-<button id="start" class="go" type="button">1교시 시작</button><noscript><p>게임을 하려면 자바스크립트를 켜 주세요.</p></noscript></section></main>
+<div class="two"><button id="start" class="go" type="button" disabled>1교시 시작</button><button id="quick" class="go plain" type="button" disabled>오늘의 네 문제</button></div><div id="status" role="status" hidden></div><noscript><p>게임을 하려면 자바스크립트를 켜 주세요.</p></noscript></section>
+<section id="today">${todayHtml(d, day)}</section></main>
 <footer><h2>한 문제만 풀어 보기</h2><ul class="topics">${d.items.map(i => `<li><a href="${b}/c/${esc(i.key)}">${esc(i.name)}</a></li>`).join('')}</ul>${source(d)}<p class="source">이야기: 아이가 연필로 그린 만화 '44교시 생존'</p></footer>`
     })
   }
@@ -43,10 +44,10 @@ export function render (url, d, origin) {
   if (!it) return null
   const cards = [...it.top].sort((a, b) => a.name.localeCompare(b.name, 'ko'))
   return page({
-    url, origin, sample, title: `${question(it.name)} | 44교시 생존`,
+    url, origin, sample, og: `og/${it.key}.jpg`, title: `${question(it.name)} | 44교시 생존`,
     desc: `${cards.map(c => c.name).join(', ')} 가운데 AI 여섯 곳이 가장 많이 말한 답을 맞혀 보세요.`,
     body: `<main class="quiz"><a class="home" href="${b}/">44교시 생존</a><section class="panel"><img class="asker" src="${b}/art/pomi2.svg" alt=""><h1>${esc(question(it.name))}</h1>
-<ul class="names">${cards.map(c => `<li>${esc(c.name)}</li>`).join('')}</ul><details><summary>답 보기</summary><ol>${it.top.map(c => `<li value="${c.rank}">${esc(c.name)}</li>`).join('')}</ol><p><a href="${esc(it.url)}">GenRank.com에서 ${esc(it.name)} 전체 순위 보기</a></p></details></section>
+<ul class="names">${cards.map(c => `<li>${esc(c.name)}</li>`).join('')}</ul><details><summary>답 보기</summary><ol>${it.top.map(c => `<li value="${c.rank}">${link(c.url, c.name)}</li>`).join('')}</ol><p><a href="${esc(it.url)}">GenRank.com에서 ${esc(it.name)} 전체 순위 보기</a></p></details></section>
 <a class="go" href="${b}/">괴물이랑 싸우러 가기</a></main><footer>${source(d)}</footer>`
   })
 }
@@ -69,6 +70,8 @@ export function createServer (store, { publicUrl = '' } = {}) {
       const d = store.get()
       if (url === '/health') return send(200, 'application/json', JSON.stringify(store.status()))
       if (url === '/deck.json') return send(200, 'application/json; charset=utf-8', JSON.stringify(d), { 'Cache-Control': 'no-store' })
+      const wk = /^\/w\/([\d-]+)\.json$/.exec(url); const old = wk && await store.week(wk[1])
+      if (old) return send(200, 'application/json; charset=utf-8', JSON.stringify(old))
       if (url === '/robots.txt') return send(200, 'text/plain; charset=utf-8', robots(origin))
       if (url === '/sitemap.xml') return send(200, 'application/xml; charset=utf-8', sitemap(d, origin))
       const art = /^\/art\/([a-z0-9-]+)\.svg$/.exec(url)

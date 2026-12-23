@@ -48,3 +48,20 @@ test('끝까지 가면 보스 넷과 만화 속 괴물 일곱을 모두 만난�
   }
 })
 test('뽀미 공격은 보스전에만 쓴다', () => { const s = mob(1, 13); s.pet = 2; s.gauge = 3; assert.equal(R.canBurp(s), false); R.startBoss(s); assert.equal(R.canBurp(s), true) })
+const deck56 = Array.from({ length: 56 }, (_, i) => ({ ...q4, key: 'k' + i }))
+test('오늘의 네 문제: 같은 날은 같고, 14일 동안 겹치지 않는다', () => {
+  const day = R.dayOf(Date.parse('2026-12-24T00:00:00+09:00')); assert.equal(R.dayOf(Date.parse('2026-12-23T23:59:59+09:00')), day - 1)
+  assert.deepEqual(R.daily(deck56, day), R.daily(deck56, day)); const from = Math.ceil(day / 14) * 14
+  assert.equal(new Set(Array.from({ length: 14 }, (_, i) => R.daily(deck56, from + i)).flat().map(x => x.key)).size, 56)
+})
+test('출석 도장은 이어서 온 날만 센다', () => { assert.equal(R.streak([5, 6, 7], 7), 3); assert.equal(R.streak([5, 6], 7), 2); assert.equal(R.streak([5], 7), 0); assert.equal(R.streak([], 7), 0) })
+test('대결 링크는 그대로 되돌아오고, 이상한 주소는 거절한다', () => {
+  const qs = [3, 55, 0, 12].map(i => deck56[i]); const players = [{ role: 0, ranks: [1, 2, 3, 4] }, { role: 2, ranks: [1, 1, 1, 1] }]
+  const text = R.packDuel({ week: '2026-12-20', qs, players }, deck56); assert.equal(text, '20261220_3-55-0-12_0.1234-2.1111')
+  const d = R.readDuel(text); assert.equal(d.week, '2026-12-20'); assert.deepEqual(R.openDuel(d, deck56), { qs, players })
+  for (const bad of ['', '<script>', '20261220_3-55', text + 'x', '20261220_3-3-0-1_0.1234', '20261220_3-99-0-1_0.1234', '20261220_3-5-0-1_9.1234', '20261220_3-5-0-1_0.12']) { const r = R.readDuel(bad); assert.equal(r && R.openDuel(r, deck56), null, bad) }
+})
+test('대결 채점: 많이 맞힌 사람, 비김, 우리만 다른 답', () => {
+  const qs = [q4, q4]; const v = R.verdict(qs, [{ name: '나', ranks: [1, 2] }, { name: '딸', ranks: [3, 2] }]); assert.deepEqual(v.hits, [1, 0]); assert.deepEqual(v.winners, ['나']); assert.equal(v.odd.length, 1); assert.equal(v.agree.length, 0)
+  assert.equal(R.verdict(qs, [{ name: '나', ranks: [1, 2] }, { name: '딸', ranks: [2, 1] }]).winners.length, 2); assert.deepEqual(R.roleNames([{ role: 0 }, { role: 2 }, { role: 0 }]), ['딸', '엄마', '딸 2'])
+})

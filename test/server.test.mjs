@@ -23,13 +23,18 @@ test('서버: 화면, 데이터, 없는 주소', async t => {
   assert.doesNotMatch(await (await get('/art/choco.svg?g=%3Cscript%3E')).text(), /script/)
   const d = await (await get('/deck.json')).json(); assert.equal(d.items.length, 56); assert.ok(d.items.every(i => i.top.length >= 3 && i.url))
 })
+test('지난주 순위로 만든 대결 링크도 그 주 순위로 열린다', async () => {
+  const root = await tmp(); await mkdir(root + '/data/weeks'); const sample = JSON.parse(await readFile(root + '/data/sample.json', 'utf8'))
+  await writeFile(root + '/data/weeks/2026-12-13.json', JSON.stringify({ source: 'genrank', weekStart: '2026-12-13', week: '2026년 12월 13일 주', items: sample.items }))
+  const s = createStore({ root, log () {} }); await s.load(); assert.equal((await s.week('2026-12-13')).week, '2026년 12월 13일 주'); assert.equal(await s.week('2026-12-06'), null); assert.equal(await s.week('../rankings'), null)
+})
 test('API 응답 읽기: 순서대로 4개, 동점 제외', () => {
   assert.deepEqual(parseRankings({ rankings: [{ rank: 2, name: 'b' }, { rank: 1, name: 'a' }, { rank: 2, name: 'c' }, { rank: 4, name: 'd' }] }).top.map(x => x.name), ['a', 'b', 'd'])
 })
 test('키가 있으면 실데이터로 바꾸고 저장해 두고 쓴다', async () => {
   const root = await tmp(); const calls = []; const mk = f => createStore({ root, apiKey: 'k', gapMs: 0, fetchImpl: f, log () {} })
   const a = mk(reply('2026-12-20', calls)); await a.load(); await a.update()
-  assert.equal(a.get().source, 'genrank'); assert.equal(a.get().week, '2026년 12월 20일 주'); assert.equal(calls.length, 56); assert.equal(a.get().items[0].top.length, 4)
+  assert.equal(a.get().source, 'genrank'); assert.equal(a.get().week, '2026년 12월 20일 주'); assert.equal(calls.length, 56); assert.equal(a.get().items[0].top.length, 4); assert.equal(a.get().items[0].top[0].url, 'https://www.genrank.com/ko-kr/e/s')
   const b = mk(async () => { throw new Error('부르면 안 됨') }); await b.load(); await b.update(); assert.equal(b.get().source, 'genrank'); assert.equal(b.status().error, '')
 })
 test('API가 고장 나면 예시로 계속 돌고 바로 다시 부르지 않는다', async () => {
@@ -62,5 +67,8 @@ test('서버 없는 판: 주소 앞부분이 붙고 가리키는 파일이 모�
     for (const l of links) { assert.ok(l.startsWith('/g/'), l); const p = l.slice(3); await has(p === '' ? 'index.html' : p.startsWith('c/') ? p + '.html' : p) }
     assert.doesNotMatch(h, /%23|\?g=/)
   }
+  for (const i of JSON.parse(await has('deck.json')).items) { const h = await has(`c/${i.key}.html`); assert.ok(h.includes(`https://ex.test/g/og/${i.key}.jpg`)); await has(`og/${i.key}.jpg`) }
+  const home = await has('index.html'); assert.match(home, /오늘 1교시/); assert.match(home, /어제 1교시 답/); assert.ok((home.match(/data-rank=/g) || []).length >= 3)
+  const wk = JSON.parse(await has('deck.json')).weekStart; assert.equal(JSON.parse(await has(`w/${wk}.json`)).items.length, 56)
   assert.doesNotMatch(await has('index.html'), /noindex/); assert.match(await has('sitemap.xml'), /ex\.test\/g\/c\/animals-dogs/); assert.equal(JSON.parse(await has('deck.json')).items.length, 56)
 })
